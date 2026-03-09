@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DZP OS | Terminal</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --google-blue: #8ab4f8; 
+            --google-border: #3c4043;
+            --success-green: #81c995;
+            --dark-bg: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Google Sans', Roboto, sans-serif; background: var(--dark-bg); color: #e8eaed; overflow: hidden; }
+
+        /* --- 1. Google 律动进度条 --- */
+        #top-progress {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 3px;
+            background: #1a1a1b; z-index: 10000; overflow: hidden;
+        }
+        #top-progress::after {
+            content: ""; position: absolute; left: -200%; width: 200%; height: 100%;
+            background: var(--google-blue);
+            animation: googleIterate 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        @keyframes googleIterate {
+            0% { left: -200%; width: 30%; }
+            50% { left: -50%; width: 70%; }
+            100% { left: 100%; width: 30%; }
+        }
+
+        /* --- 2. 背景雪花 --- */
+        #snow-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+        /* --- 3. 登录界面 --- */
+        #login-screen { display: flex; height: 100vh; width: 100%; position: relative; z-index: 10; }
+        .login-left {
+            flex: 1.2; background: linear-gradient(135deg, #4285f4, #9b51e0, #e91e63);
+            background-size: 400% 400%; animation: ultraSmooth 8s ease-in-out infinite;
+            display: flex; justify-content: center; align-items: center;
+        }
+        @keyframes ultraSmooth { 0% { background-position: 0% 50%; filter: hue-rotate(0deg); } 50% { background-position: 100% 50%; filter: hue-rotate(30deg); } 100% { background-position: 0% 50%; filter: hue-rotate(0deg); } }
+        .login-left h1 { color: white; font-size: 5rem; font-weight: 700; letter-spacing: -2px; }
+
+        .login-right { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #000; border-left: 1px solid var(--google-border); }
+        .login-card { width: 100%; max-width: 400px; padding: 40px; text-align: center; }
+        
+        input {
+            width: 100%; padding: 13px 15px; border: 1px solid var(--google-border);
+            border-radius: 4px; font-size: 16px; outline: none; background: #131314; color: white; margin-bottom: 25px;
+        }
+        input:focus { border: 2px solid var(--google-blue); }
+
+        #captcha-container { display: none; margin-bottom: 20px; padding: 15px; background: #1e1e1e; border: 1px solid var(--google-border); border-radius: 8px; }
+        .slider-track { position: relative; width: 100%; height: 42px; background: #333; border-radius: 21px; overflow: hidden; }
+        .slider-handle { position: absolute; top: 0; left: 0; width: 42px; height: 42px; background: var(--google-blue); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #000; z-index: 2; }
+
+        .next-btn { float: right; background: var(--google-blue); color: #202124; padding: 10px 24px; border: none; border-radius: 4px; font-weight: 500; cursor: pointer; }
+
+        .network-monitor {
+            display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 60px;
+            font-size: 12px; color: #9aa0a6; border-top: 1px solid var(--google-border); padding-top: 20px;
+        }
+        .icon-svg { width: 16px; height: 16px; fill: #9aa0a6; }
+        .breathe-dot { width: 8px; height: 8px; background: #81c995; border-radius: 50%; animation: breathe 2s infinite; }
+        @keyframes breathe { 0%, 100% { opacity: 0.3; box-shadow: 0 0 2px #81c995; } 50% { opacity: 1; box-shadow: 0 0 8px #81c995; } }
+
+        /* --- 4. 过渡层 --- */
+        #loader, #update-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 5000; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .google-spinner {
+            width: 50px; height: 50px; border-radius: 50%; border: 4px solid transparent; border-top-color: #4285f4;
+            animation: googleSpin 1s linear infinite; position: relative;
+        }
+        .google-spinner::before {
+            content: ""; position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px;
+            border-radius: 50%; border: 4px solid transparent; border-bottom-color: #ea4335; animation: googleSpin 2s linear infinite;
+        }
+        @keyframes googleSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loading-text::after { content: ''; animation: dots 1.5s steps(4, end) infinite; }
+        @keyframes dots { 0%, 20% { content: ''; } 40% { content: '.'; } 60% { content: '..'; } 80%, 100% { content: '...'; } }
+        .update-text { font-size: 16px; color: #9aa0a6; letter-spacing: 1px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+
+        /* --- 5. 主界面与原生视频容器 --- */
+        #main-dashboard { display: none; height: 100vh; flex-direction: column; background: #000; position: relative; z-index: 10; }
+        header { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--google-border); }
+        .status-dot { width: 10px; height: 10px; background: #81c995; border-radius: 50%; display: none; box-shadow: 0 0 8px #81c995; }
+        
+        .content-area { flex: 1; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        #video-container { 
+            width: 100%; max-width: 800px; aspect-ratio: 16/9;
+            background: #111; border: 1px solid var(--google-border); border-radius: 12px; overflow: hidden; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+        video { width: 100%; height: 100%; object-fit: contain; }
+
+        #status-modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 6000; justify-content: center; align-items: center; }
+        .google-modal { background: #2d2e31; padding: 24px; border-radius: 12px; width: 320px; }
+        .text-btn { background: none; border: none; color: var(--google-blue); cursor: pointer; font-weight: 500; margin-left: 15px; }
+    </style>
+</head>
+<body>
+
+    <div id="top-progress"></div>
+    <canvas id="snow-canvas"></canvas>
+
+    <div id="loader">
+        <div class="google-spinner"></div>
+        <p class="loading-text" style="margin-top:20px;">正在载入数据</p>
+    </div>
+
+    <div id="update-screen">
+        <p class="update-text">请稍后，正在检查 AA8B 服务器是否存在更新</p>
+    </div>
+
+    <div id="login-screen">
+        <div class="login-left"><h1>DZP</h1></div>
+        <div class="login-right">
+            <div class="login-card">
+                <h2 style="margin-bottom:40px;">登录您的账户</h2>
+                <input type="text" id="u" placeholder="用户名" autocomplete="off">
+                <input type="password" id="p" placeholder="密码">
+                
+                <div id="captcha-container">
+                    <p style="font-size: 13px; text-align: left; margin-bottom: 12px; color: #9aa0a6;">安全验证</p>
+                    <div class="slider-track" id="track">
+                        <div style="position:absolute; width:100%; text-align:center; line-height:42px; font-size:12px; color:#888;">向右滑动以核对身份</div>
+                        <div class="slider-handle" id="handle">>>></div>
+                    </div>
+                </div>
+                <button class="next-btn" id="main-btn" onclick="showCaptcha()">下一步</button>
+
+                <div class="network-monitor">
+                    <div class="breathe-dot"></div>
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M17,3A2,2 0 0,1 19,5V15A2,2 0 0,1 17,17H13V19H14A1,1 0 0,1 15,20V22H9V20A1,1 0 0,1 10,19H11V17H7C5.89,17 5,16.1 5,15V5A2,2 0 0,1 7,3H17M7,15H17V5H7V15M10,21V20H14V21H10Z"/></svg>
+                    <svg class="icon-svg" viewBox="0 0 24 24"><path d="M4,1H20A1,1 0 0,1 21,2V6A1,1 0 0,1 20,7H4A1,1 0 0,1 3,6V2A1,1 0 0,1 4,1M4,9H20A1,1 0 0,1 21,10V14A1,1 0 0,1 20,15H4A1,1 0 0,1 3,14V10A1,1 0 0,1 4,1M4,17H20A1,1 0 0,1 21,18V22A1,1 0 0,1 20,23H4A1,1 0 0,1 3,22V18A1,1 0 0,1 4,17M9,4H10V5H9V4M9,12H10V13H9V12M9,20H10V21H9V20Z"/></svg>
+                    <span>上海电信AA8B</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-modal-overlay">
+        <div class="google-modal">
+            <h3 style="color:#fff">更改状态？</h3>
+            <p style="font-size: 14px; color: #9aa0a6; margin-top: 10px;">是否将您的状态更改为在线？</p>
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="text-btn" onclick="setStatus(false)">否</button>
+                <button class="text-btn" onclick="setStatus(true)">是</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-dashboard">
+        <header>
+            <div style="font-weight: 500;">DZP OS Portal</div>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <div id="online-dot" class="status-dot"></div>
+                <span>Aiden</span>
+                <div style="width:32px; height:32px; border-radius:50%; background:var(--google-blue); color:#000; display:flex; align-items:center; justify-content:center; font-weight:bold;">A</div>
+            </div>
+        </header>
+        <div class="content-area">
+            <div id="video-container">
+                <video id="main-video" controls playsinline>
+                    <source src="https://ik.imagekit.io/gwis88wha/30f335df5ac7cce4fec5122fdf48ae11.mp4?updatedAt=1772971512339" type="video/mp4">
+                    您的浏览器不支持 HTML5 视频。
+                </video>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 雪花动画
+        const canvas = document.getElementById('snow-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.onresize = resize; resize();
+        for(let i=0; i<80; i++) particles.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, s: Math.random()*2+1, d: Math.random()*1+0.5});
+        function animate() {
+            ctx.clearRect(0,0,canvas.width, canvas.height); ctx.fillStyle = "rgba(255,255,255,0.5)";
+            particles.forEach(p => { p.y += p.d; if(p.y > canvas.height) p.y = -10; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        function showCaptcha() {
+            const u = document.getElementById('u').value;
+            const p = document.getElementById('p').value;
+            if(u !== 'aiden0314' || p !== '20110314') return alert('身份核对失败');
+            document.getElementById('top-progress').style.display = 'block'; 
+            document.getElementById('captcha-container').style.display = 'block';
+            document.getElementById('main-btn').style.display = 'none';
+            initSlider();
+        }
+
+        function initSlider() {
+            const handle = document.getElementById('handle');
+            const track = document.getElementById('track');
+            let isDragging = false; let startX = 0;
+            const onMove = (e) => {
+                if(!isDragging) return;
+                let x = (e.type.includes('touch') ? e.touches[0].clientX : e.clientX) - startX;
+                let max = track.offsetWidth - handle.offsetWidth;
+                if(x < 0) x = 0; if(x >= max) { x = max; success(); }
+                handle.style.left = x + 'px';
+            };
+            const success = () => {
+                isDragging = false; handle.style.background = "#81c995"; handle.innerText = "✓";
+                setTimeout(startSystemSequence, 600);
+            };
+            handle.onmousedown = (e) => { isDragging = true; startX = e.clientX; };
+            window.onmousemove = onMove; window.onmouseup = () => { if(isDragging){ isDragging = false; handle.style.left = '0'; } };
+            handle.ontouchstart = (e) => { isDragging = true; startX = e.touches[0].clientX; };
+            window.ontouchmove = onMove; window.ontouchend = () => { if(isDragging){ isDragging = false; handle.style.left = '0'; } };
+        }
+
+        function startSystemSequence() {
+            document.getElementById('loader').style.display = 'flex';
+            setTimeout(() => {
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, zIndex: 6000 });
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('update-screen').style.display = 'flex';
+                setTimeout(() => {
+                    document.getElementById('update-screen').style.display = 'none';
+                    document.getElementById('login-screen').style.display = 'none';
+                    document.getElementById('main-dashboard').style.display = 'flex';
+                    document.getElementById('status-modal-overlay').style.display = 'flex';
+                    // 自动播放视频
+                    const video = document.getElementById('main-video');
+                    video.play().catch(e => console.log("需要用户交互才能播放音频，已尝试静默启动"));
+                }, 3000);
+            }, 8000);
+        }
+
+        function setStatus(online) {
+            document.getElementById('status-modal-overlay').style.display = 'none';
+            if (online) document.getElementById('online-dot').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
